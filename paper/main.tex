@@ -1,0 +1,1008 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amsthm,amssymb,booktabs}
+\usepackage{lmodern,array}
+\usepackage{microtype}
+\usepackage{xcolor}
+\definecolor{link}{RGB}{19,67,95}
+\usepackage[colorlinks=true,linkcolor=link,citecolor=link,urlcolor=link,
+  pdftitle={A certified upper bound on the congruent packing density of regular icosahedra via Flyspeck free slack},
+  pdfauthor={Anders Houlberg}]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\SO}{\mathrm{SO}}
+\newcommand{\vol}{\operatorname{vol}}
+\newcommand{\dist}{\operatorname{dist}}
+\newcommand{\sol}{\operatorname{sol}_0}
+\newcommand{\code}[1]{\nolinkurl{#1}}
+
+\linespread{1.05}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\belowcaptionskip}{5pt}
+\AddToHook{cmd/thebibliography/after}{\setlength{\itemsep}{2pt}}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\raggedbottom
+
+\title{\textbf{A certified upper bound on the congruent packing density\\of regular icosahedra via Flyspeck free slack}}
+\author{Anders Houlberg\\[3pt]
+  \small Ainders Math Lab, Copenhagen, Denmark\\
+  \small\href{mailto:anders@ainders.dk}{\texttt{anders@ainders.dk}}\quad
+  \href{https://orcid.org/0009-0001-5943-3957}{ORCID: 0009-0001-5943-3957}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Let $I \subset \R^3$ be a regular icosahedron normalized to unit inradius, with
+volume $\vol(I) = 10\sqrt{3}(7 - 3\sqrt{5}) = \sqrt{28200 - 12600\sqrt{5}}$,
+and let $\phi_{\mathrm{cong}}(I)$ denote the supremum packing density of
+congruent copies of $I$ in $\R^3$ under arbitrary translations and independent
+rotations in $\SO(3)$. To our knowledge, the best previous rigorous
+upper bound is the inscribed-ball Kepler bound obtained from Torquato and
+Jiao's exact formula~(2009),
+$\phi_{\mathrm{cong}}(I) \le \vol(I)/(4\sqrt{2}) = 0.8934393429\ldots$
+We prove the strict improvement
+\[
+  \phi_{\mathrm{cong}}(I)
+  \le \frac{\vol(I)}{4\sqrt{2} + 8 m_2 \eta_1}
+  < 0.893429405 < 0.893439343,
+\]
+where $\eta_1 = 0.0003095$ and $8m_2 = 0.203316058156\ldots$ is the Flyspeck
+Marchal slope constant. The proof introduces zero new nonlinear inequalities and
+requires zero tame-graph re-enumeration: for $N \ge 13$ close neighbors, a
+source-audited fixed-cardinality adaptation of Hales' Flyspeck HOL~Light
+reduction at threshold $T = 12 - \eta_1 = 11.9996905$ (keeping total squander
+strictly below Flyspeck's threshold $\mathrm{tgt} = 1.541$) reaches Hales'
+unchanged Isabelle/HOL archive of $19{,}715$ tame hypermaps
+(\code{squanderTarget = 15410}).
+The remaining three ingredients are: (i) a filler-ball saturation lemma
+($K \le 42$) closing the passage from arbitrary congruent icosahedron packings
+to saturated unit-sphere packings in Flyspeck's global Voronoi reduction
+\code{UPFZBZM}; (ii) a purely analytic proof for $N = 12$ combining the
+dodecahedral independence bound $\alpha(G) = 8 < 12$ with a $50$-digit
+interval-certified $I+B(0,1)$ radial exclusion bound yielding
+$\eta_{12} \ge 0.037798355 \gg \eta_1$; and (iii) exact pure-integer
+outward-rounded Farkas dual certificates across all $19{,}715$ archive
+hypermaps ($43{,}194$ terminal LP leaves: $42{,}965$ objective-bound and $229$
+infeasible rays), proving that no geometrically realizable counterexample with
+$\sum L > T$ survives along any valid branch path, independently replayed in
+pure arbitrary-precision Python integer arithmetic with zero GLPK calls and
+zero IEEE floating-point operations. All constant enclosures, fixed-$N$ bridge
+margins, and the Euclidean face-adjacency isomorphism are checked at
+$>60$-digit exact rational precision in a standalone stdlib-only script, and
+all combinatorial and integer-scaled arithmetic kernels are kernel-checked in
+pure-\code{Init} Lean~4.34.1 (\code{leanchecker --fresh} pass, zero
+\code{sorry}, zero \code{native_decide}). We also note an unformalized
+numerical follow-up (Tier~2) at $\mathrm{squanderTarget} = 15495$.
+
+\medskip
+\noindent\textbf{Keywords}\quad Sphere packing, regular icosahedron, Platonic
+solids, Flyspeck, Farkas certificates, formal verification.\\
+\textbf{MSC 2020}\quad 52C17, 52B10, 90C05, 68V15.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+Let $I \subset \R^3$ be a regular icosahedron normalized so that its inscribed
+sphere has unit radius ($r_{\mathrm{in}} = 1$). Let $\varphi = (1+\sqrt{5})/2$
+be the golden ratio. With unit inradius, $I$ has $20$ equilateral triangular
+faces whose unit outward normals $n_1, \dots, n_{20} \in S^2$ satisfy
+$I = \{x \in \R^3 : x \cdot n_k \le 1\ \forall k\}$, edge length
+$a = \sqrt{3}(3 - \sqrt{5}) = 1.3231690764\ldots$, midradius
+$r_{\mathrm{mid}} = \sqrt{3(3 - \sqrt{5})/2} = 1.0704662693\ldots$,
+circumradius
+$\gamma = \sqrt{15 - 6\sqrt{5}} = 1.2584085723\ldots$, and exact volume
+\begin{equation}\label{eq:volI}
+  \vol(I)
+  = \frac{20\sqrt{3}}{\varphi^4}
+  = 10\sqrt{3}(7 - 3\sqrt{5})
+  = \sqrt{28200 - 12600\sqrt{5}}
+  = 5.05405614359890399\ldots
+\end{equation}
+A \emph{congruent packing} of $I$ is a family $\{x_a + R_a I : a \in A\}$ with
+centers $x_a \in \R^3$ and arbitrary independent rotations $R_a \in \SO(3)$
+whose interiors are pairwise disjoint. Its supremal upper packing density is
+\[
+  \phi_{\mathrm{cong}}(I)
+  := \sup_{\{x_a + R_a I\}} \limsup_{R \to \infty}
+     \frac{\vol\big(B(0, R) \cap \bigcup_{a \in A} (x_a + R_a I)\big)}{\vol(B(0, R))}.
+\]
+The optimal \emph{lattice} packing density of the regular icosahedron was
+determined by Betke and Henk~\cite{betke2000} to be
+$\phi_{\mathrm{lat}}(I) \approx 0.836357445$. For arbitrary congruent packings
+with independent rotations, we compare with the inscribed-ball inequality of
+Torquato and Jiao~\cite[Eq.~18]{torquato2009pre} (see also~\cite{torquato2009nature}):
+inscribing the unit ball $B(0,1) \subset I$ and applying Hales' proof of the
+Kepler conjecture~\cite{hales2005,marchal2011,bauer2009,hales2017flyspeck},
+whose unit-sphere packing density is $\pi/\sqrt{18} = \frac{4}{3}\pi / (4\sqrt{2})$,
+yields the exact benchmark
+\begin{equation}\label{eq:tj2009}
+  \phi_{\mathrm{cong}}(I)
+  \le \frac{\vol(I)}{4\sqrt{2}}
+  = 0.8934393429090791\ldots
+\end{equation}
+As noted by Xiang~\cite[Section~7]{xiang2026}, the decimal $0.893417$ printed
+in Table~III of~\cite{torquato2009pre} differs from the value
+$0.893439342909\ldots$ given by their own exact formula~(18); we compare
+strictly against the exact formula~\eqref{eq:tj2009}.\footnote{For unit edge
+length, the regular icosahedron has volume $5(3+\sqrt{5})/12$ and inradius
+$r = (3\sqrt{3}+\sqrt{15})/12$, so $V/(4\sqrt{2}\,r^3) = \sqrt{28200 - 12600\sqrt{5}}/(4\sqrt{2}) = 0.8934393429090791\ldots$; no stronger proof corresponding to $0.893417$ exists in~\cite{torquato2009pre}.}
+Recent progress on congruent packings of other Platonic solids includes
+Xiang's certified $\mathrm{SE}(3)$ harmonic-analysis improvement for regular
+dodecahedra~\cite{xiang2026}; for regular icosahedra, Xiang reports a numerical
+plateau near $0.895282$ for the two-point $\mathrm{SE}(3)$ relaxations tested
+there and leaves strict improvement of~\eqref{eq:tj2009} open.
+The numbering proposal for the Optimization Problems project reserves
+\code{102d} for regular icosahedra~\cite{taoconstants}.
+
+The purpose of this paper is to establish, to our knowledge, the first explicit
+strict improvement upon~\eqref{eq:tj2009} for arbitrary congruent packings of
+regular icosahedra, backed by an explicit, reproducible verification package
+combining pure-integer LP certificate replay, $>60$-digit exact-rational
+constant checking, $50$-digit interval arithmetic, pure-\code{Init} Lean~4.34.1
+kernels, and a line-by-line source audit of Hales' Flyspeck formalization at
+commit~\code{3294871}~\cite{flyspeckrepo}.
+
+\subsection{Flyspeck constants and main result}
+
+Following Hales~\cite{hales2012dense,hales2017flyspeck} and
+Marchal~\cite{marchal2011}, define the exact Flyspeck constants
+\begin{align*}
+  \sol &= 3\arccos(1/3) - \pi = 0.5512855984325308\ldots,\\
+  \tau_0 &= 4\pi - 20\sol = 1.54065864570855679\ldots,\\
+  m_1 &= \sol \cdot \frac{2\sqrt{2}}{\tau_0} = 1.01208086842065\ldots,\\
+  m_2 &= (6\sol - \pi)\frac{\sqrt{2}}{6\tau_0} = 0.0254145072695089\ldots,
+\end{align*}
+which satisfy the exact algebraic identity $8m_1 - 96m_2 = 4\sqrt{2}$, with
+$8m_2 = 0.2033160581560714\ldots$ For $r \ge 1$, the Flyspeck piecewise-linear
+truncation function is
+\[
+  L(r) := \max\!\left(0,\ \frac{1.26 - r}{0.26}\right),
+\]
+so that for $d \in [2, 2.52]$ we have $L(d/2) = (2.52 - d)/0.52 = 1 - (d - 2)/0.52$.
+Throughout, terminating decimals in inequalities denote exact rational numbers
+unless an ellipsis indicates a displayed approximation.
+
+\begin{theorem}[Main Tier-1 Bound]\label{thm:main}
+Let $\eta_1 := 0.0003095 = 3095/10^7$. Every congruent packing of unit-inradius
+regular icosahedra $I \subset \R^3$ under arbitrary translations and independent
+rotations in $\SO(3)$ satisfies
+\begin{equation}\label{eq:main}
+  \phi_{\mathrm{cong}}(I)
+  \le \frac{\vol(I)}{4\sqrt{2} + 8 m_2 \eta_1}
+  < 0.893429405
+  < 0.8934393429
+  < \frac{\vol(I)}{4\sqrt{2}}.
+\end{equation}
+In particular, the upper bound in~\eqref{eq:main} improves upon the exact
+Torquato--Jiao (2009) inscribed-ball bound~\eqref{eq:tj2009} by strictly more
+than $9.9379 \times 10^{-6}$ (approximately $0.000994$ percentage points).
+\end{theorem}
+
+\subsection{How Flyspeck's free slack works with zero new nonlinear inequalities}
+
+Why can one improve the Kepler bound for regular icosahedra without re-proving
+any of Flyspeck's hundreds of nonlinear inequalities or re-running
+Bauer--Nipkow's Isabelle/HOL tame-graph enumeration~\cite{bauer2009}? The
+mechanism combines two complementary regimes:
+\begin{enumerate}
+  \item \emph{For $N \ge 13$ close neighbors ($2 \le |v_i| \le 2.52$), Flyspeck's
+  squander target $\mathrm{tgt} = 1.541$ already has unused slack.} For a fully
+  surrounded standard fan with score $S = \sum_i L(|v_i|/2) > 12 - \eta$, the
+  exact angular identity gives total squander
+  $\sum_f \tau(f) = 4\pi + 4\sol - 2\sol S < \tau_0 + 2\sol\,\eta$. Because
+  Flyspeck rounded $\mathrm{tgt} = 1.541 > \tau_0 = 1.5406586457\ldots$, there
+  is a strictly positive \emph{free-slack window}
+  \[
+    \eta < \eta_{\mathrm{free}} := \frac{1.541 - \tau_0}{2\sol}
+    = 0.0003095984\ldots
+  \]
+  At $\eta_1 = 0.0003095 < \eta_{\mathrm{free}}$, we have
+  $\tau_0 + 2\sol\,\eta_1 = 1.5409998914\ldots < 1.541$. Flyspeck's HOL~Light
+  predicate \code{contravening} cannot be invoked verbatim because it assumes
+  $S > 12$ and global maximality across all cardinalities; instead,
+  Section~\ref{sec:N13} gives a source-audited fixed-cardinality ($N \ge 13$)
+  adaptation of the Flyspeck reduction that recovers all tame properties and
+  reaches Isabelle/HOL's unchanged $19{,}715$-hypermap archive
+  (\code{squanderTarget = 15410}) with zero new nonlinear inequalities and zero
+  re-enumeration.
+  \item \emph{For $N = 12$ close neighbors, icosahedral face-exclusion yields a
+  $122\times$ larger margin.} For unit spheres, $\sum_{i=1}^{12} L(|v_i|/2) = 12$
+  occurs precisely when all twelve neighbors kiss the origin ($|v_i| = 2$, as in
+  FCC, HCP, or the twelve vertices of a regular icosahedron at radius~$2$). For
+  regular icosahedra, however, the face-adjacency graph is the $20$-vertex
+  dodecahedral graph $G$, whose independence number is $\alpha(G) = 8 < 12$.
+  Hence any $12$ neighbors must place a pair near coincident or adjacent faces
+  (normal separation $\le \arccos(\sqrt{5}/3) \approx 41.81^\circ$, far below
+  the $60^\circ$ sphere-kissing angle), forcing a radial excess
+  $\sum_{i=1}^{12}(|v_i| - 2) \ge 0.019655145$ and hence
+  $\eta_{12} \ge 0.037798355 \gg \eta_1$, uniformly over all independent
+  neighbor rotations $R_i \in \SO(3)$.
+\end{enumerate}
+
+Connecting a local $\sum L \le 12 - \eta$ bound to Flyspeck's global Voronoi
+reduction \code{UPFZBZM} also requires handling \emph{saturation}: Flyspeck's
+global theorem requires a saturated unit-sphere packing, whereas saturating the
+icosahedron center set $V_0$ by adding filler unit balls $W$ can introduce
+fillers that violate the icosahedral exclusion radius $D_{I+B}$ around nearby
+icosahedra. Section~\ref{sec:global} closes this gap via an elementary
+annulus-volume bound ($K \le 42$ dirty centers per filler ball), which is net
+non-negative for all $\eta \le 0.66245$.
+
+\section{Arbitrary Rotations and the Filler-Ball Saturation Lemma}\label{sec:global}
+
+\subsection{The rotation-invariant \texorpdfstring{$I + B(0,1)$}{I + B(0,1)} exclusion radius}
+
+Let $\{x_a + R_a I : a \in A\}$ be any congruent packing of unit-inradius
+regular icosahedra. Fix any center $x_0$ ($a = 0$), translate $x_0 \mapsto 0$,
+and rotate the ambient space by $R_0^{-1}$ so that the central body is $I$.
+Using the \emph{closed} unit ball $\overline{B}(0, 1) \subset I$ in this
+subsection, every other body $v + R I$ ($v = R_0^{-1}(x_a - x_0)$,
+$R = R_0^{-1} R_a \in \SO(3)$) satisfies
+\[
+  \overline{B}(v, 1) = v + R \overline{B}(0, 1) \subset v + R I.
+\]
+Since the interiors of $I$ and $v + R I$ are disjoint and $I$ is the closure of
+its interior, the open ball $B(v, 1)$ is disjoint from $I$, so
+$\dist(v, I) \ge 1$, i.e., $v \notin \operatorname{int}(I + \overline{B}(0, 1))$.
+Because the Minkowski sum $I + \overline{B}(0, 1)$ is a compact convex body
+containing $0$ in its interior, every ray $\{t u : t \ge 0\}$ ($u \in S^2$)
+intersects $\partial(I + \overline{B}(0, 1))$ in a unique radius
+\begin{equation}\label{eq:IB}
+  D_{I+B}(u) := \max\big\{t > 0 : t u \in I + \overline{B}(0, 1)\big\} \in [2, 1 + \gamma].
+\end{equation}
+Thus every neighbor center $v \ne 0$ satisfies $|v| \ge D_{I+B}(v/|v|)$
+\emph{independently of its rotation $R \in \SO(3)$}. In particular,
+$V_0 := \{x_a : a \in A\}$ is a unit-sphere packing: $|x_a - x_b| \ge 2$ for
+all $a \ne b$.
+
+\subsection{Global Voronoi reduction and filler-ball saturation}
+
+We use open balls $B(x, r) := \{y \in \R^3 : |y - x| < r\}$ in the volume
+arguments below. Recall from Flyspeck (\code{text_formalization/general/sphere.hl},
+line~439) that a unit-sphere packing $V \subset \R^3$ is \emph{saturated} if
+every $x \in \R^3$ lies at distance \emph{strictly less than $2$} from some
+$v \in V$. By Flyspeck's theorem \code{NEGLIGIBLE_FUNC}
+(\code{text_formalization/packing/UPFZBZM.hl}, lines~66--79 and~113--145, with
+\code{negligible_fun_p} in \code{packing/pack_defs.hl}, lines~18--20),
+combining the cell cluster inequality (\code{OXLZLEZ}, \cite{marchal2011}),
+\code{TSKAJXY}, and the local annulus inequality $\sum_{v \in V \setminus \{u\}} L(|u - v|/2) \le 12$
+(\code{lmfun_inequality} in \code{pack_defs.hl}, lines~195--203;
+\cite{hales2017flyspeck}), for \emph{every} fixed saturated unit-sphere packing
+$V \subset \R^3$ there exists a constant $c_V \ge 0$ such that the open
+Voronoi-cell function
+\[
+  G(u) := -\vol(\Omega^\circ(V, u)) + 8m_1
+          - 8m_2 \sum_{v \in V \setminus \{u\},\ |u - v| \le 2.52} L(|u - v|/2)
+\]
+satisfies
+\begin{equation}\label{eq:negligible}
+  \sum_{u \in V \cap B(0, R)} G(u) \le c_V R^2 \qquad (\forall R \ge 1).
+\end{equation}
+Moreover, by the local annulus inequality $\sum_{v \in V \setminus \{u\}} L(|u - v|/2) \le 12$
+applied at each $u \in V$,
+\begin{equation}\label{eq:kepler_cell}
+  8m_1 - 8m_2 \sum_{v \in V \setminus \{u\}} L(|u - v|/2)
+  \ge 8m_1 - 96m_2 = 4\sqrt{2} \qquad (\forall u \in V).
+\end{equation}
+
+We call a finite set $\{v_1, \dots, v_N\} \subset \R^3 \setminus \{0\}$
+an \emph{$(I + \overline{B}(0,1))$-admissible neighborhood} if
+$D_{I+B}(v_i/|v_i|) \le |v_i| \le 2.52$ for all $1 \le i \le N$ and
+$|v_i - v_j| \ge 2$ for all $i \ne j$. Because $V_0 = \{x_a : a \in A\}$ need
+not be saturated as a unit-sphere packing, we extend $V_0$ by Zorn's lemma
+(since unions of chains of unit-sphere packings preserve pairwise distances
+$\ge 2$) to a maximal unit-sphere packing $V = V_0 \cup W$. Maximality implies
+saturation (any $x \in \R^3$ with $\dist(x, V) \ge 2$ could be adjoined). A
+filler $w \in W$ satisfies $|w - u| \ge 2$ for all $u \in V_0$, but need not
+satisfy $|w - u| \ge D_{I+B}$ in $u$'s body frame. The following lemma closes
+this saturation gap.
+
+\begin{lemma}[Filler-Ball Saturation Lemma]\label{lem:saturation}
+Suppose $\eta > 0$ satisfies $42 \cdot 8m_2 \eta \le 4\sqrt{2}$ (which holds
+for all $\eta \le 0.66245$, and in particular for $\eta_1 = 0.0003095$), and
+suppose every $(I + \overline{B}(0,1))$-admissible neighborhood
+$\{v_i\}_{i=1}^N$ satisfies $\sum_{i=1}^N L(|v_i|/2) \le 12 - \eta$. Then every
+congruent packing of $I$ in $\R^3$ satisfies
+\[
+  \phi_{\mathrm{cong}}(I) \le \frac{\vol(I)}{4\sqrt{2} + 8m_2 \eta}.
+\]
+\end{lemma}
+
+\begin{proof}
+Fix a congruent packing $\{x_a + R_a I : a \in A\}$ with center set $V_0$, and
+extend $V_0$ by Zorn's lemma to a saturated unit-sphere packing
+$V = V_0 \cup W$ (disjoint union). Partition
+$V_0 = V_0^{\mathrm{clean}} \sqcup V_0^{\mathrm{dirty}}$, where
+$u \in V_0^{\mathrm{dirty}}$ iff there exists $w \in W$ with $|u - w| \le 2.52$.
+\begin{enumerate}
+  \item Every $u \in V_0^{\mathrm{clean}}$ has all its neighbors in
+  $\{v \in V \setminus \{u\} : |u - v| \le 2.52\}$ belonging to $V_0$, hence
+  forming an $(I + \overline{B}(0,1))$-admissible neighborhood in $u$'s body
+  frame. By hypothesis,
+  \[
+    8m_1 - 8m_2 \sum_{v \in V \setminus \{u\}} L(|u - v|/2)
+    \ge 4\sqrt{2} + 8m_2 \eta.
+  \]
+  \item Every $u \in V_0^{\mathrm{dirty}} \cup W$ still satisfies the local
+  Kepler lower bound~\eqref{eq:kepler_cell}, contributing at least $4\sqrt{2}$.
+  \item For each fixed filler $w \in W$, every $u \in V_0$ with
+  $2 \le |u - w| \le 2.52$ has its open unit ball $B(u, 1)$ contained in the
+  spherical annulus $B(w, 3.52) \setminus \overline{B}(w, 1)$, and these open
+  unit balls are pairwise disjoint. Comparing volumes gives
+  \[
+    K \cdot \tfrac{4}{3}\pi \cdot 1^3 \le \tfrac{4}{3}\pi (3.52^3 - 1^3)
+    \implies
+    K \le \lfloor 3.52^3 - 1^3 \rfloor = \lfloor 42.614208 \rfloor = 42
+  \]
+  (integer volume comparison checked in Lean~4, \code{filler_ball_annulus_cap}).
+  Hence each $w \in W$ renders at most $42$ centers in $V_0$ dirty, so for
+  every $R \ge 1$,
+  \[
+    |V_0^{\mathrm{dirty}} \cap B(0, R)|
+    \le 42\,|W \cap B(0, R + 2.52)|
+    = 42\,|W \cap B(0, R)| + B_{\mathrm{bdry}}(R),
+  \]
+  where $B_{\mathrm{bdry}}(R) := 42\,|W \cap (B(0, R + 2.52) \setminus B(0, R))|$.
+  Since the open unit balls around $W \cap (B(0, R + 2.52) \setminus B(0, R))$
+  are disjoint and lie inside $B(0, R + 3.52) \setminus \overline{B}(0, R - 1)$,
+  volume comparison gives
+  $B_{\mathrm{bdry}}(R) \le 42\big((R + 3.52)^3 - (R - 1)^3\big) = O(R^2)$
+  for $R \ge 1$.
+\end{enumerate}
+For $R \ge 1$, put $n_{\mathrm{clean}} := |V_0^{\mathrm{clean}} \cap B(0, R)|$,
+$n_{\mathrm{dirty}} := |V_0^{\mathrm{dirty}} \cap B(0, R)|$, and
+$n_{\mathrm{filler}} := |W \cap B(0, R)|$. By saturation of $V$, every open
+Voronoi cell $\Omega^\circ(V, u)$ for $u \in V \cap B(0, R)$ is contained in
+$B(0, R + 2)$, and these cells are pairwise disjoint. Summing $G(u)$ over
+$u \in V \cap B(0, R)$ and applying~\eqref{eq:negligible} yields
+\begin{align*}
+  \vol(B(0, R + 2)) + c_V R^2
+  &\ge \sum_{u \in V \cap B(0, R)} \Big(8m_1 - 8m_2 \sum_{v \in V \setminus \{u\}} L(|u - v|/2)\Big)\\
+  &\ge n_{\mathrm{clean}}(4\sqrt{2} + 8m_2\eta)
+       + n_{\mathrm{dirty}} \cdot 4\sqrt{2}
+       + n_{\mathrm{filler}} \cdot 4\sqrt{2}.
+\end{align*}
+Using $n_{\mathrm{dirty}} \le 42 n_{\mathrm{filler}} + B_{\mathrm{bdry}}(R)$
+and $42 \cdot 8m_2\eta \le 4\sqrt{2}$ yields
+\[
+  n_{\mathrm{clean}}(4\sqrt{2} + 8m_2\eta)
+  + (n_{\mathrm{dirty}} + n_{\mathrm{filler}}) 4\sqrt{2}
+  \ge (n_{\mathrm{clean}} + n_{\mathrm{dirty}})(4\sqrt{2} + 8m_2\eta)
+      - B_{\mathrm{bdry}}(R) \cdot 8m_2\eta
+\]
+(integer-scaled kernel checked in Lean~4, \code{filler_saturation_net_nonneg}).
+Therefore
+\[
+  |V_0 \cap B(0, R)|(4\sqrt{2} + 8m_2\eta)
+  \le \vol(B(0, R + 2)) + c_V R^2 + 8m_2\eta\, B_{\mathrm{bdry}}(R)
+  = \vol(B(0, R)) + O_V(R^2)
+\]
+for $R \ge 1$. Every copy $x_a + R_a I$ intersecting $B(0, R)$ has center in
+$B(0, R + \gamma)$. Applying the bound at $R + \gamma \ge 1$, multiplying by
+$\vol(I)/(4\sqrt{2} + 8m_2\eta)$, dividing by $\vol(B(0, R))$, taking
+$\limsup_{R \to \infty}$ for the fixed packing, and then taking the supremum
+over all congruent packings gives $\phi_{\mathrm{cong}}(I) \le \vol(I)/(4\sqrt{2} + 8m_2\eta)$.
+\end{proof}
+
+\section{Local Neighborhood Dichotomy (\texorpdfstring{$N \le 11$, $N = 12$, $N \ge 13$}{N <= 11, N = 12, N >= 13})}\label{sec:local}
+
+Fix any $(I + \overline{B}(0,1))$-admissible neighborhood
+$V_{\mathrm{loc}} = \{v_1, \dots, v_N\}$, with $d_i := |v_i| \in [2, 2.52]$,
+$D_{I+B}(v_i/d_i) \le d_i$, and $|v_i - v_j| \ge 2$ for all $i \ne j$.
+We split into three exhaustive cases by cardinality $N = |V_{\mathrm{loc}}|$.
+
+\subsection{Case \texorpdfstring{$N \le 11$}{N <= 11}}
+Since $L(d_i/2) \le 1$ for all $d_i \ge 2$, we immediately have
+$\sum_{i=1}^N L(d_i/2) \le 11 < 12 - \eta_1$ (integer-scaled kernel in
+Lean~4, \code{case_N_le_11}).
+
+\subsection{Case \texorpdfstring{$N = 12$}{N = 12}: Analytic Lemma B}\label{sec:lemmaB}
+
+\begin{lemma}[Analytic Lemma B for $N = 12$]\label{lem:B}
+Let $v_1, \dots, v_{12} \in \R^3$ satisfy $D_{I+B}(v_i/|v_i|) \le |v_i| \le 2.52$
+for all $i$ and $|v_i - v_j| \ge 2$ for all $i \ne j$. Then
+\[
+  \sum_{i=1}^{12} (|v_i| - 2) \ge 0.019655145
+  \qquad\text{and hence}\qquad
+  \sum_{i=1}^{12} L(|v_i|/2) \le 12 - 0.037798355 < 11.9996905.
+\]
+\end{lemma}
+
+\begin{proof}
+The proof has four short steps. The combinatorial graph pigeonhole in Step~1 is
+formalized in Lean~4.34.1 (\code{DodecahedronAlpha.lean}), its isomorphism to
+the Euclidean face-adjacency graph of $I$ is certified in exact
+$\Z[(1+\sqrt{5})/2]$ arithmetic (\code{verify_constants_exact.py}), and
+Steps~2--4 are certified in $50$-digit outward-rounded interval arithmetic
+(\code{verify_lemma_b_analytic.py}, \code{mpmath.iv} + SymPy).
+
+\medskip\noindent\textbf{Step 1 (Dodecahedral graph pigeonhole).}
+Let $G = (F, E)$ be the face-adjacency graph of $I$, which is the $20$-vertex,
+$30$-edge, $3$-regular dodecahedral graph. Each vertex of $G$ lies on $3$ of its
+$12$ pentagonal faces, and any independent set $S \subset F$ contains at most
+$2$ vertices of any $5$-cycle. Double-counting incidences gives
+\[
+  3 |S| \le 12 \times 2 = 24 \implies \alpha(G) \le 8 < 12
+\]
+(and $\alpha(G) = 8$ is sharp, realized by \code{indep8} in Lean~4).
+Assign each $u_i := v_i/|v_i| \in S^2$ to a nearest face normal $n_i \in F$,
+with angular offset $\alpha_i := \arccos(u_i \cdot n_i) \in [0, \alpha_v]$,
+where $\alpha_v = \arccos(1/\gamma) \approx 37.3774^\circ$.
+Since $12 > 8$, either two indices $i \ne j$ share the same face ($n_i = n_j$,
+angle $0$) or their faces are adjacent in $G$
+(Lean~4, \code{twelve_neighbors_coincident_or_adjacent}), in which
+case $\angle(n_i, n_j) \le \arccos(\sqrt{5}/3) \approx 41.8103^\circ$.
+Write $\beta := \frac{\pi}{3} - \arccos(\sqrt{5}/3) = 18.189685\ldots^\circ$.
+
+\medskip\noindent\textbf{Step 2 (Linearized spherical separation bound).}
+For any $d_1 = 2 + \varepsilon_1$, $d_2 = 2 + \varepsilon_2$ with
+$\varepsilon_1, \varepsilon_2 \in [0, 0.52]$ and $|v_1 - v_2| \ge 2$, the law of
+cosines gives $\angle(u_1, u_2) \ge \theta(d_1, d_2) := \arccos\!\big(\frac{d_1^2 + d_2^2 - 4}{2 d_1 d_2}\big)$.
+With $\kappa := 3047/10000 = 0.3047$, we certify in $50$-digit \code{mpmath.iv}
+that
+\begin{equation}\label{eq:sep}
+  \theta(2 + \varepsilon_1, 2 + \varepsilon_2) \ge \frac{\pi}{3} - \kappa(\varepsilon_1 + \varepsilon_2)
+  \qquad \forall (\varepsilon_1, \varepsilon_2) \in [0, 0.52]^2,
+\end{equation}
+using the exact partial derivative bound
+$\partial_{\varepsilon_1}\!\big(\frac{d_1^2+d_2^2-4}{2d_1d_2}\big) = \frac{d_1^2 - d_2^2 + 4}{2 d_1^2 d_2} \le \frac{2.02^2}{16} < \kappa \sin(\frac{\pi}{3} - 0.04\kappa)$
+on $[0, 0.02]^2$, and an exact rational-endpoint interval subdivision tree of
+$8{,}485$ visited nodes ($4{,}242$ internal, $4{,}177$ direct terminal boxes,
+and $66$ near-origin derivative terminal boxes) covering $[0, 0.52]^2$.
+
+\medskip\noindent\textbf{Step 3 (Closed-form lower bound on $D_{I+B}(u)$).}
+We claim that for every direction $u \in S^2$ with nearest-face angle
+$\alpha = \alpha(u) \in [8^\circ, \alpha_v]$,
+\begin{equation}\label{eq:Dlow}
+  D_{I+B}(u) \ge \frac{2}{\cos 8^\circ} = 2.019655145037\ldots
+\end{equation}
+By icosahedral symmetry, it suffices to check a single Coxeter chamber
+$(n, m, v)$ on $S^2$ (face center $n$, edge midpoint $m$, vertex $v$), which
+is a right spherical triangle with right angle at $m$,
+$\cos\alpha_m = 1/r_{\mathrm{mid}}$, $\cos\alpha_v = 1/\gamma$, and angle
+$\pi/3$ at $n$ (satisfying the symbolically verified Napier identity
+$\tan\alpha_m / \tan\alpha_v = 1/2 = \cos(\pi/3)$). Let $r_{\mathrm{face}} = \sqrt{r_{\mathrm{mid}}^2 - 1} = 0.381966\ldots$
+be the inradius of an equilateral triangular face of $I$, and let
+$a_0 := \arctan(r_{\mathrm{face}}/2) = 10.812316\ldots^\circ$.
+\begin{itemize}
+  \item \emph{Regime $\alpha \in [8^\circ, a_0]$:} A ray $t u$ meets the
+  parallel plane $x \cdot n = 2$ at $t = 2/\cos\alpha$, whose orthogonal foot
+  onto the face plane $x \cdot n = 1$ lies at distance
+  $2\tan\alpha \le r_{\mathrm{face}}$ from $n$, hence inside the inscribed disk
+  of the face. Thus $D_{I+B}(u) = 2/\cos\alpha \ge 2/\cos 8^\circ$.
+  \item \emph{Regime $\alpha \in [a_0, 30^\circ]$:} Since the inscribed disk
+  $D_n := \{x : x \cdot n = 1,\ |x - n| \le r_{\mathrm{face}}\}$ is contained in
+  $I$, we have $D_{I+B}(u) \ge D_{D_n + B}(u) = c(\alpha) + \sqrt{c(\alpha)^2 - r_{\mathrm{face}}^2}$,
+  where $c(\alpha) = \cos\alpha + r_{\mathrm{face}}\sin\alpha$. Across $200$
+  $50$-digit interval bins on $[a_0, 30^\circ]$,
+  $\min t_{\mathrm{disk}} \ge 2.0354938 > 2/\cos 8^\circ$.
+  \item \emph{Regime $\alpha \in [30^\circ, \alpha_v]$:} Since the vertex
+  $\gamma v \in I$, we have $D_{I+B}(u) \ge D_{\{\gamma v\} + B}(u) = \gamma\cos\psi + \sqrt{1 - \gamma^2\sin^2\psi}$,
+  where $\psi = \angle(u, v)$. By Napier's rule in the right spherical triangle
+  $(n, m, v)$, every $u$ in the Coxeter chamber at colatitude $\alpha \in [30^\circ, \alpha_v]$
+  has azimuth $\phi \ge \arccos(\tan\alpha_m / \tan\alpha)$ from edge $nm$, so
+  $\cos\psi \ge \cos\alpha\cos\alpha_v + \sin\alpha\sin\alpha_v\cos(\frac{\pi}{3} - \phi)$.
+  Across $200$ $50$-digit interval bins on $[30^\circ, \alpha_v]$,
+  $\min t_{\mathrm{vert}} \ge 2.2169741 > 2/\cos 8^\circ$.
+\end{itemize}
+
+\medskip\noindent\textbf{Step 4 (Synthesis).}
+For the coincident-or-adjacent pair $(i, j)$ from Step~1, the spherical
+triangle inequality gives
+$\angle(u_i, u_j) \le \alpha_i + \angle(n_i, n_j) + \alpha_j \le \alpha_i + \alpha_j + \arccos(\sqrt{5}/3)$.
+Combining with~\eqref{eq:sep} yields
+\[
+  (\alpha_i + \kappa\varepsilon_i) + (\alpha_j + \kappa\varepsilon_j) \ge \beta,
+\]
+so at least one $k \in \{i, j\}$ satisfies $\alpha_k + \kappa\varepsilon_k \ge \beta/2$.
+If $\alpha_k \ge 8^\circ$, then~\eqref{eq:Dlow} gives
+$\varepsilon_k \ge 2/\cos 8^\circ - 2 \ge 0.019655145$.
+If $\alpha_k < 8^\circ$, then
+$\varepsilon_k \ge (\beta/2 - 8^\circ)/\kappa \ge 0.062712856 > 0.019655145$.
+Therefore $\sum_{i=1}^{12} \varepsilon_i \ge 0.019655145$, and
+$\sum_{i=1}^{12} L(d_i/2) = 12 - \frac{100}{52}\sum_{i=1}^{12}\varepsilon_i
+\le 12 - 0.037798355 < 11.9996905$ (integer-scaled kernel verified in Lean~4,
+\code{case_N_12_reduction}).
+\end{proof}
+
+\subsection{Case \texorpdfstring{$N \ge 13$}{N >= 13}: fixed-cardinality reduction to the Flyspeck archive}\label{sec:N13}
+
+Put $T := 12 - \eta_1 = 11.9996905$. In Flyspeck (commit \code{3294871}~\cite{flyspeckrepo}), the
+predicate \code{contravening V} (defined in \code{tame/tame_defs.hl},
+lines~248--253) requires both $S(V) := \sum_{v \in V} L(|v|/2) > 12$ and global
+maximality of $S$ across all cardinalities. Neither hypothesis follows from
+$S(V_{\mathrm{loc}}) > T$: in particular, maximizing over all cardinalities
+could drop $N$ to $12$, where unit-sphere kissing clusters attain $S = 12 > T$.
+We therefore give a source-audited \emph{fixed-cardinality} paper adaptation of
+the Flyspeck reduction: assuming there exists a unit-sphere packing
+$V_0 \subset \mathrm{ball\_annulus} := \{v \in \R^3 : 2 \le |v| \le 2.52\}$
+with fixed cardinality $N = |V_0| \ge 13$ and $S(V_0) > T$, we construct a
+representative $V$ of the \emph{same} cardinality $N$ with $S(V) > T$ whose
+standard fan hypermap belongs to Flyspeck's unchanged $19{,}715$-hypermap
+archive. Table~\ref{tab:flyspeck_audit} audits every Flyspeck lemma used.
+
+\paragraph{1. Fixed-$N$ maximizer and contact-radius property.}
+Forget the icosahedral $I + \overline{B}(0,1)$ restrictions in this branch. Let
+$\mathcal{G}_N := \{W \subset \mathrm{ball\_annulus} : \text{$W$ is a unit-sphere packing},\ |W| = N\}$.
+By \code{card_packing_ball_annulus} (\code{ssreflect/FNJLBXS.vhl}, line~588),
+$N \le 43$. As proved in the fixed-$k$ inner argument of
+\code{scriptL_attains_max_in_ball_annulus} (\code{FNJLBXS.vhl},
+lines~950, 1055--1085, 1142--1169), $\mathcal{G}_N$ is compact and nonempty
+(containing $V_0$) and $S$ is continuous on $\mathcal{G}_N$, so $S$ attains its
+maximum on $\mathcal{G}_N$ at some $W_1 \in \mathcal{G}_N$ with
+$S(W_1) \ge S(V_0) > T$. Apply \code{FNJLBXS} (\code{FNJLBXS.vhl},
+lines~1173--1175), whose hypotheses are \emph{only} \code{packing W_1} and
+\code{W_1 SUBSET ball_annulus}. Its norm-preserving bijection produces
+$V \in \mathcal{G}_N$ with $|V| = N$ and $S(V) = S(W_1) > T$ (so $V$ is again
+a maximizer on $\mathcal{G}_N$), in which every $v \in V$ is either isolated or
+surrounded (all consecutive azimuthal gaps strictly below $\pi$) in the
+standard graph $\mathrm{ESTD}(V)$ (edges of length $\le 2.52$).
+
+Every $v \in V$ not surrounded in the contact graph $\mathrm{ECTC}(V)$ (edges
+of length $2$) has $|v| = 2$. For such a vertex $v$, the packing and annulus hypotheses
+complete the assumptions of \code{not_surrounded_ECTC}
+(\code{FNJLBXS.vhl}, lines~1394--1399). It gives a norm-preserving bijection to a
+packing $W \in \mathcal{G}_N$ (still maximizing $S$ on $\mathcal{G}_N$) in
+which the image $w_0$ of $v$ has no contact neighbor. We adapt
+\code{isolated_node_norm_ECTC} (\code{FNJLBXS.vhl}, lines~1476--1569).
+The singleton comparison in lines~1490--1512 is unnecessary since $N\ge13$.
+Thus $\delta=\min_{u\in W\setminus\{w_0\}} (|u-w_0|-2)$ exists and is positive.
+If $|w_0|>2$, choose $0<t|w_0|<\min(\delta, |w_0|-2)$. Replacing $w_0$ by
+$w'=(1-t)w_0$ gives
+$W' := \{w'\} \cup (W \setminus \{w_0\})$ (line~1545), which preserves
+packing, $\mathrm{ball\_annulus}$, and the \emph{exact cardinality}
+$|W'| = |W| = N$, while strictly increasing $S$—contradicting maximality on
+$\mathcal{G}_N$. In particular, since $\mathrm{ECTC}(V) \subset \mathrm{ESTD}(V)$,
+every $\mathrm{ESTD}$-isolated point of $V$ has $|v| = 2$.
+
+\paragraph{2. Cardinality $13 \le N \le 15$ and no isolated points.}
+We bypass \code{SATURATE_BALL_ANNULUS} (\code{packing/counting_spheres.hl},
+line~6221, which invokes $S > 12$ only to infer $|V| \ge 13$) and apply
+\code{weak_saturation} (\code{counting_spheres.hl}, lines~1527--1533) directly:
+its hypotheses contain no score threshold. For the cardinality bound, take
+protected set $\emptyset$ and radius $r = 2$; for an $\mathrm{ESTD}$-isolated
+point $v_0 \in V$ (which has $|v_0| = 2$ and $\dist(v_0, u) > 2.52$ for all
+$u \in V \setminus \{v_0\}$), take protected set $\{v_0\}$ and radius
+$r = 2.52$. In each case \code{weak_saturation} returns an auxiliary packing
+$V' \supset V$ in $\mathrm{ball\_annulus}$ with $n := |V'| \ge N \ge 13$,
+$S(V') \ge S(V) > T$ (by $L \ge 0$), and, in the protected case,
+$\dist(v_0,u)\ge2.52$ for all $u\in V'\setminus\{v_0\}$. This non-strict
+inequality suffices for \code{XULJEPR}. Every geometric step of \code{DLWCHEM} (\code{counting_spheres.hl},
+lines~7063--7185) and \code{XULJEPR} (lines~7191--7332) up to the final score
+substitutions in \code{DLWCHEM_sum} (line~1039) and \code{XULJEPR_sum}
+(line~1082) uses only weak saturation, $n \ge 13$, $|v_0| = 2$, and
+\code{pack_ineq_def_a} (\code{BIEFJHU_explicit}, \code{UKBRPFE_explicit}),
+giving
+\[
+  4\pi \ge 0.591\,n - 0.0331(6n - 12) + 0.506\,S(V') + b
+       = 0.3924\,n + 0.3972 + 0.506\,S(V') + b,
+\]
+with $b = 0$ for \code{DLWCHEM} and $b = 1$ for \code{XULJEPR}. Using
+$S(V') > T = 11.9996905$: if $n \ge 16$ ($b = 0$), the right-hand side exceeds
+$12.747443393$; if an isolated point exists ($n \ge 13$, $b = 1$), the
+right-hand side exceeds $12.570243393$. Both exceed $4(3.1416) = 12.5664 > 4\pi$
+(checked in \code{verify_constants_exact.py} and in Lean~4,
+\code{fixed_N_size_le_15}, \code{fixed_N_no_isolated}). Hence $13 \le N \le 15$
+and $V$ has no $\mathrm{ESTD}$-isolated point, so every $v \in V$ is
+$\mathrm{ESTD}$-surrounded (\code{fully_surrounded (V, ESTD V)}).
+
+\paragraph{3. Fan, face sizes, squander target, and tame classification.}
+Using only \code{packing V}, \code{V SUBSET ball_annulus},
+$N \in \{13, 14, 15\}$, and full surrounding, \code{CKQOWSA}
+(\code{tame_general.hl}, lines~63, 247--271), \code{lp_fan}
+(\code{lp_ineqs_proofs.vhl}, lines~10--14, 341--346), and \code{JGTDEBU1}--\code{JGTDEBU11}
+(\code{JGTDEBU.hl}, lines~23--253) yield \code{FAN (vec 0, V, ESTD V)},
+\code{lp_fan (V, ESTD V)}, \code{conforming_fan}, and \code{tame_1},
+\code{tame_2} (connected and simple), \code{tame_3}, \code{tame_4},
+\code{tame_5a}, \code{tame_8}, \code{tame_10}, and \code{tame_11a} with zero
+appeals to $S > 12$ or maximality.
+
+For face sizes (\code{tame_9a}), \code{CRTTXAT_lemma1} and \code{CRTTXAT_lemma1'}
+(\code{CRTTXAT.hl}, lines~90--272) use simplicity and $L \le 1$ to bound the
+face vertex-weight sum from below by $S(V) + k - N$ in either cyclic indexing,
+replacing $12$ by $T$ in both $0.073$-weighted perimeter contributions of
+\code{CRTTXAT} (lines~446--578):
+\begin{align*}
+  k(0.816 + 0.146)
+  &\le 2\pi + 0.146(N - S(V)) \\
+  &< 2(3.1416) + 0.146(3 + \eta_1)
+   = 6.721245187 < 7(0.962) = 6.734
+\end{align*}
+(Lean~4, \code{fixed_N_face_le_6}), so every face has size $3 \le k \le 6$.
+Next, \code{CDTETAT} and \code{SZIPOAS} (\code{CDTETAT.hl}, lines~179--325;
+\code{tame_lemmas.vhl}, lines~752--805) use only \code{FAN}, full surrounding,
+simplicity, annulus/ESTD distances, and \code{kcblrqc_ineq_def}, giving the
+node-type list and \code{tame_11b} (degree $\le 7$).
+
+The exact angular-sum identity in \code{HRXEFDM_lemma1} (\code{HRXEFDM.hl},
+line~109) and \code{sum_tauVEF_upper_bound} (\code{tame_lemmas.vhl},
+lines~468--477) uses only \code{FAN} and full surrounding to give
+\begin{equation}\label{eq:tau_sum}
+  \sum_{f} \tau(f)
+  = 4\pi + 4\sol - 2\sol S(V)
+  < \tau_0 + 2\sol \eta_1
+  = 1.5409998914\ldots < 1.541 = \mathrm{tgt}
+\end{equation}
+(checked in \code{verify_constants_exact.py} and Lean~4,
+\code{tier1_free_slack_below_1541}). Since $|f| \in \{3, 4, 5, 6\}$, the four
+unchanged standard-face main estimates \code{ineq_tau3/4/5/6_tauVEF_std}
+(\code{lp_main_estimate.vhl}, lines~1484--1508; \code{MQMSMAB.vhl},
+lines~57--67) depend only on \code{lp_fan} and \code{lp_main_estimate}, giving
+$\tau(f) \ge d_{\mathrm{tame}}(|f|) \in \{0, 0.206, 0.4819, 0.712\} \ge 0$
+(\code{adm_1} and \code{lp_tau}). Because every face weight is nonnegative,
+\eqref{eq:tau_sum} implies directly that \emph{every} face and \emph{every}
+node star has weight strictly below $1.541 = \mathrm{tgt}$, establishing
+\code{tausum_upper_bound} (\code{KCBLRQC.vhl}, lines~159--175) and
+\code{tauVEF_hi} (\code{lp_ineqs_proofs.vhl}, lines~1551--1562) while bypassing
+the intermediate bound $\tau_0$. An exhaustive inspection of all $878$ lines of
+\code{KCBLRQC.vhl} confirms that \code{KCBLRQC} (\code{adm_2}),
+\code{BDJYFFB1} (\code{tame_12o}), and \code{BDJYFFB2} (\code{adm_3}) use only
+\code{lp_fan}, simplicity, \code{lp_main_estimate}, \code{kcblrqc_ineq_def},
+\code{CRTTXAT}, \code{CDTETAT}, and \code{tausum_upper_bound} ($\le 1.541$).
+In the assembly step \code{MQMSMAB} (\code{MQMSMAB.vhl}, lines~27--83),
+replace the use of $S>12$ in lines~45--48 by~\eqref{eq:tau_sum} at $T$,
+which gives \code{tame_13a} directly. Combining the adapted components proves that
+\code{hypermap_of_fan (V, ESTD V)} is a \code{tame_planar_hypermap}.
+
+\paragraph{4. Transfer to the Isabelle/HOL archive.}
+At this point Flyspeck's exact \code{tame_planar_hypermap} predicate is
+satisfied. The integer weight conversion \code{WMLNYMD} (\code{WMLNYMD.hl},
+lines~942--975, zero references to \code{contravening} or $\tau_0$) and
+Isabelle/HOL's \code{Flyspeck-Tame} enumeration~\cite{bauer2009} at
+\code{squanderTarget = 15410} apply \emph{unchanged}, matching
+\code{hypermap_of_fan (V, ESTD V)} up to isomorphism or orientation reversal to
+one of the $19{,}715$ entries in \code{string_archive.txt}. If orientation
+reversal occurs, replacing $V$ by $-V$ (\code{ASFUTBF.hl}, lines~1007--1104) is
+an orthogonal isometry preserving $\mathrm{ball\_annulus}$, packing, $|V| = N$,
+$S(V)$, \code{lp_fan}, and \code{lp_tau} while reversing the hypermap
+orientation. Section~\ref{sec:farkas} excludes the resulting archive
+representative.
+
+\begin{table}[t]
+\centering
+\caption{Line-by-line source audit of Flyspeck HOL~Light dependencies for the
+fixed-$N$ reduction ($N \ge 13$, $T = 12 - \eta_1 = 11.9996905$,
+$\mathrm{tgt} = 1.541$) at Flyspeck commit \code{3294871}~\cite{flyspeckrepo}.}
+\label{tab:flyspeck_audit}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.25\textwidth} >{\raggedright\arraybackslash}p{0.35\textwidth} >{\raggedright\arraybackslash}p{0.14\textwidth} @{}}
+\toprule
+Reduction step & Flyspeck file \& lines & Fixed-$N$ replacement for \code{contravening} & Valid $\eta$ ceiling \\
+\midrule
+Fixed-$N$ max & \code{FNJLBXS.vhl} L588, 950, 1055--1169 & Maximize $S$ over compact $\mathcal{G}_N$ ($N \le 43$) instead of $\bigcup_{k \le 43}\mathcal{G}_k$. & All $\eta > 0$ \\
+ESTD/ECTC & \code{FNJLBXS.vhl} L1173, 1394, 1476--1569 & \code{FNJLBXS}, \code{not_surrounded_ECTC} unchanged; contraction $W'$ preserves $|W'| = N$. & All $\eta > 0$ \\
+$13 \le N \le 15$ & \code{counting_spheres.hl} L1020--1049, 1527, 7063 & Direct \code{weak_saturation} ($n \ge N \ge 13$); $n \ge 16 \Rightarrow 12.747443393 > 12.5664 > 4\pi$. & $0.3581$ \\
+No isolated pt & \code{counting_spheres.hl} L1052--1096, 1527, 7191 & Protected $\{v_0\}$ ($|v_0| = 2$, $r = 2.52$); $n \ge 13 \Rightarrow 12.570243393 > 12.5664 > 4\pi$. & $0.007905$ ($0.007963$ exact $4\pi$) \\
+Fan, \code{tame_1..8,10,11a} & \code{tame_general.hl} L63, 247--271; \code{JGTDEBU.hl} L23--253 & Uses only \code{packing}, \code{ball_annulus}, $N \in \{13,14,15\}$, full surrounding. & Inherited \\
+Faces $3 \le k \le 6$ & \code{CRTTXAT.hl} L90--272, 446--578 & Replace $12$ by $T$ in both $0.073$ terms: $6.721245187 < 6.734$. & $0.08767$ \\
+Degree $\le 7$ & \code{CDTETAT.hl} L179--325; \code{tame_lemmas.vhl} L752--805 & Uses only \code{FAN}, full surrounding, simplicity, \code{kcblrqc_ineq_def}. & Inherited \\
+$\sum \tau < 1.541$, \code{lp_tau} & \code{HRXEFDM.hl} L109; \code{tame_lemmas.vhl} L468; \code{lp_main_estimate.vhl} L1484 & Exact identity $\sum \tau = 4\pi + 4\sol - 2\sol S < 1.541$; \code{lp_tau} $\Rightarrow$ every face/star $< 1.541$, bypassing $\tau_0$. & $\eta_{\mathrm{free}}\approx 0.000309598$ \\
+\code{tame_12o}, \code{adm_2,3} & \code{KCBLRQC.vhl} L159--175, 407--874; \code{MQMSMAB.vhl} L27--83 & All 27 combinations use only \code{tausum_upper_bound} ($\le 1.541$) and local bounds. & $\eta_{\mathrm{free}}$ (star $(4,0,2)$: $0.008765$) \\
+Archive & \code{WMLNYMD.hl} L942--975; \code{ASFUTBF.hl} L1007--1104 & \code{WMLNYMD} + Isabelle \code{15410} unchanged; $-V$ reverses orientation. & $\eta_{\mathrm{free}}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Geometric LP Bridge and Pure-Integer Farkas Certification}\label{sec:farkas}
+
+We prove the following geometric exclusion theorem: suppose a packing
+$V \subset \mathrm{ball\_annulus}$ has a fully surrounded standard fan
+$(V, \mathrm{ESTD}(V))$ satisfying \code{lp_fan} and \code{lp_tau}, with
+hypermap isomorphic to one of the $19{,}715$ archive lists $L$ in
+\code{string_archive.txt}. If $S(V) > T = 119996905/10000000 = 11.9996905$,
+then there exists a valid path through our certified branch tree for $L$ along
+which the true geometric variables of $V$ satisfy every active LP row and
+variable bound; at the terminal leaf they would yield objective strictly above
+$T$, contradicting our integer Farkas certificate.
+
+\begin{remark}[Unsplit root LP vs.\ geometric branch paths]
+This exclusion applies to \emph{geometrically realizable} configurations along
+the branch tree, not to the unsplit root LP relaxation. Indeed, for archive ID
+\code{161847242261} ($13$ nodes, $22$ triangles, $66$ darts), the unsplit root
+LP admits a rational feasible solution with objective
+$6031549519/500000000 = 12.063099038 > 12 > T$. No contradiction arises: branch
+splits add valid geometric inequalities that cut off non-geometric LP points
+while preserving every geometrically realizable packing along at least one
+branch.
+\end{remark}
+
+\subsection{From the geometric fan to an active terminal leaf}\label{sec:lpbridge}
+
+We follow Flyspeck's \code{formal_lp/hypermap/} at commit~\code{3294871}.
+Every list $L$ in \code{string_archive.txt} satisfies \code{good_list} and
+\code{good_list_nodes}, so \code{lp_cond_lemma}
+(\code{ineqs/lp_ineqs_proofs.vhl}, lines~167--206) transports the list labels
+to the geometric fan $(V, \mathrm{ESTD}(V))$, with \code{lp_tau} established at
+the root by the four standard estimates in \code{ineqs/lp_main_estimate.vhl}.
+
+Our branch trees use five mathematically exhaustive Flyspeck case splits:
+\begin{enumerate}
+  \item \emph{Standard face switches} (\code{split4_lemma},
+  \code{split5_lemma}, \code{split6_lemma} in
+  \code{main/prove_flyspeck_lp.hl}, lines~482--518; matching
+  \code{glpk/lpproc.ml}, lines~386--424): $5$ branches on a quadrilateral
+  (splitting along the shorter diagonal if $\le 3$, distinguishing $\le \sqrt{8}$
+  vs.\ $\ge \sqrt{8}$, or both diagonals $\ge 3$), $11$ branches on a pentagon, and $7$ branches on a hexagon ($0$ cuts
+  if all $6$ short diagonals $\ge \sqrt{8}$, or $1$ cut at a short diagonal
+  $\le \sqrt{8}$). Only original standard faces (boundary edges $\le 2.52$) are
+  cut, and every added diagonal has length $\ge 2.52$ by the non-edge bound of
+  \code{lp_fan}.
+  For the pentagon, write $a_i=\|v_i-v_{i+2}\|$ with indices modulo $5$.
+  If all $a_i\ge\sqrt{8}$, no cut is needed. Else, if $a_i,a_{i+2}\le\sqrt{8}$
+  for some $i$, cut along both. Otherwise choose $a_i<\sqrt{8}$ and cut
+  there. The two diagonals of the remaining quadrilateral have lengths
+  $a_{i+2},a_{i+3}\ge\sqrt{8}$, as required by \code{lp_tau_split5_one_diag}.
+  \item \emph{Binary threshold splits}: \code{std3} perimeter ($y_4 + y_5 + y_6 \ge 6.25$
+  vs.\ $\le 6.25$), node radius at $2.18$ ($y_n[i] \ge 2.18$ vs.\ $\le 2.18$),
+  node radius at $2.36$ on \code{node_218_252} ($y_n[i] \le 2.36$ vs.\ $\ge 2.36$),
+  and edge length at $2.25$ ($y_e[d] \ge 2.25$ vs.\ $\le 2.25$). Equality may be
+  assigned to either branch.
+\end{enumerate}
+
+Exhaustive inspection of \code{formal_lp/hypermap/ineqs/} confirms that
+\code{lp_cond_trans1} (\code{lp_ineqs_proofs.vhl}, lines~227--245),
+\code{lp_tau_split4}, \code{lp_tau_split5_one_diag},
+\code{lp_tau_split5_two_diags}, and \code{lp_tau_split6}
+(\code{lp_main_estimate.vhl}, lines~1650--1881), all $121$ active row families
+in \code{body.mod} (\code{lp_body_ineqs.hl}, \code{lp_ineqs_quads.vhl},
+\code{lp_ineqs_proofs2.vhl}), and all retained rows in \code{head.mod} depend
+only on \code{lp_cond}, \code{lp_tau}, and local domain conditions, with zero
+dependence on \code{contravening} or $S \ge 12$, subject to three explicit
+modifications:
+\begin{itemize}
+  \item We \emph{omit} \code{head.mod}'s \code{main} row ($\sum \mathrm{ln}[i] \ge 12$,
+  line~258), maximize $\sum_i \mathrm{ln}[i]$, and project out the three
+  unbounded report variables \code{lnsum}, \code{ynsum}, and \code{sqdeficit}
+  via their defining equalities (extending \code{build_certificates.hl},
+  lines~50--64, which drops \code{lnsum_def} and optionally \code{main}).
+  \item At every post-split state, $\sum_f (|f| - 2) = 2N - 4$ is invariant
+  under diagonal cuts, so
+  $\sum_f \tau_f = 2\pi\sum_i\rho_i - (\pi+\sol)(2N-4) = 4\pi + 4\sol - 2\sol S(V) < 1.541$.
+  Since \code{lp_tau} ($\tau_f \ge 0$) is preserved by \code{lp_tau_split*},
+  every face continues to satisfy $0 \le \tau_f < 1.541 = \mathrm{tgt}$,
+  replacing the appeal to $S \ge 12$ in \code{tauVEF_hi}
+  (\code{lp_ineqs_proofs.vhl}, lines~1551--1562).
+  \item Replacing \code{lnsum13_ineq}/\code{high}/\code{mid}
+  (\code{lp_ineqs_proofs.vhl}, lines~398--459), our exact propagation uses the
+  exact equivalence $S(V) > T \iff 100\sum_i(d_i - 2) < 52(N - T)$:
+  charging $36$ for each known node with $d_i \ge 2.36$, $18$ for each
+  remaining known node with $d_i \ge 2.18$, and $0$ otherwise, any total charge
+  $\ge 52(N - T)$ is impossible; and whenever the remaining uncharged budget is
+  $\le 18$, the strict inequality forces every $0$-charged radius to satisfy
+  $d_i < 2.18$ and every $18$-charged radius to satisfy $d_i < 2.36$ (applied
+  at $15{,}481$ child nodes; in particular, at $N = 13$,
+  $52(13 - T) = 52.016094 < 54$, Lean~4 \code{fixed_N_radius_budget_13}).
+  Together with the triangle-perimeter propagation rules ($y_4+y_5+y_6 \le 6.25$
+  with $y_k \ge 2 \Rightarrow y_k \le 2.25$; any $y_k \ge 2.25 \Rightarrow y_4+y_5+y_6 \ge 6.25$;
+  edge reversal preserves length; integer-scaled kernels in
+  \code{Tier1Arithmetic.lean}), every geometrically realizable packing with
+  $S(V) > T$ survives along at least one valid branch path to a terminal leaf.
+\end{itemize}
+
+\subsection{Pure-integer outward-rounded leaf verification}
+
+After projecting out the three report variables, every remaining LP variable
+$x_j$ has explicit compact bounds $x_j \in [\underline{x}_j, \overline{x}_j] \subset [0, 4\pi]$.
+Our standalone verifier \code{replay_tier1_zero_glpk.py} uses \textbf{only the
+Python standard library}, with \textbf{zero GLPK calls}, \textbf{zero IEEE
+floating-point operations} (including integer nanosecond timing), and
+\textbf{zero \code{assert} statements} (every check raises an explicit
+exception, and execution under \code{-O}/\code{-OO} is refused at startup):
+\begin{itemize}
+  \item At startup, it verifies the exact SHA-256 digests of the verbatim
+  Flyspeck inputs \code{head.mod}, \code{body.mod}, and
+  \code{string_archive.txt}. It parses the $121$ row families of \code{body.mod}
+  directly as exact rationals (\code{fractions.Fraction}) and implements the
+  selected \code{head.mod} rows, domains, and bounds explicitly, outward-rounding
+  all coefficients to integer intervals at fixed-point scale $M = 10^{12}$.
+  \item The four irrational constants ($\pi$, $\sol$, $\sqrt{8}$, $\rho(2.18)$)
+  and their derived combinations are enclosed in width-$1$ integer intervals at
+  $M = 10^{12}$, independently certified by \code{verify_constants_exact.py}
+  (at $>60$-digit exact rational precision via Machin's formula, alternating
+  Taylor series, and integer square roots) to contain both the exact real
+  mathematical constants and Flyspeck's \code{head.mod} decimal parameters.
+  \item For each active constraint row $A_i x \mathrel{\diamond_i} b_i$, the
+  serialized integer dual multiplier $y_i \in \Z$ represents $z_i = y_i / S_0$
+  at scale $S_0 = 10^9$ ($y_i \ge 0$ for $\le$, $y_i \le 0$ for $\ge$,
+  unrestricted for $=$). Let $[d_{\mathrm{lo},j}, d_{\mathrm{hi},j}]$ be the
+  exact outward integer enclosure of $S_0 M (c_j - (A^\top y)_j / S_0) = S_0 M c_j - M (A^\top y)_j$
+  (with $c = 0$ for an infeasible Phase-I Farkas ray and
+  $c_j = \mathbf{1}_{j \in \mathrm{ln}}$ for an objective-bound leaf), and let
+  $[X^-_j, X^+_j]$ enclose $M x_j$. Choosing $B_i$ as the endpoint of the
+  enclosure of $M b_i$ maximizing $y_i B_i$, weak duality gives
+  \[
+    S_0 M^2 c^\top x
+    \le U_{\mathrm{hi}, M^2}
+    := M \sum_i y_i B_i
+       + \sum_{j=1}^n \max_{\sigma, \rho \in \{-, +\}} d^\sigma_j X^\rho_j \in \Z.
+  \]
+  An objective-bound leaf is certified iff
+  $U_{\mathrm{hi}, M^2} \cdot T_{\mathrm{den}} \le T_{\mathrm{num}} \cdot S_0 M^2$
+  (exact Python \code{int} comparison; note that an objective-bound dual
+  certificate alone does not require the leaf polyhedron to be nonempty), and an
+  infeasible ray leaf is certified iff $U_{\mathrm{hi}, M^2} < 0$.
+\end{itemize}
+
+\subsection{Complete Tier-1 certification results}
+
+All $19{,}715$ unique hypermaps in Flyspeck's Isabelle-verified archive are
+certified with $0$ open cases, $0$ stuck cases, and $0$ verification failures,
+serialized into $10$ canonical binary shards
+(\code{tier1_farkas_certs/shard_00.bin.xz}--\code{shard_09.bin.xz},
+$71.02$\,MB total). Table~\ref{tab:farkas} summarizes the counts and
+upward-rounded certificate bounds across the five largest trees and the
+remaining $19{,}710$ hypermaps. The global maximum certified upper endpoint
+occurs at archive ID \code{75641658977} and equals
+\begin{align*}
+  \max_{L} \frac{U_{\mathrm{hi},M^2}(L)}{S_0 M^2}
+  &= \frac{11999690445204595097720278304657520}{10^{33}} \\
+  &= 11.999690445204595097720278304657520 < 11.9996905 = T.
+\end{align*}
+
+\begin{table}[t]
+\centering
+\caption{Pure-integer Farkas certification across Flyspeck's verbatim
+$19{,}715$-hypermap archive (Tier~1, $\eta_1 = 0.0003095$, $T = 11.9996905$).}
+\label{tab:farkas}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Archive subset / Hypermap ID & Objective-bound & Infeasible ray & Pruned & $\max U/(S_0 M^2)$ (rounded up) \\
+\midrule
+\code{223336279535} (\code{hard_7})  & $9{,}010$  & $0$   & $0$ & $11.9996832554$ \\
+\code{154005963125} (\code{hard_5})  & $3{,}138$  & $0$   & $0$ & $11.9996773131$ \\
+\code{161847242261} (\code{hard_13}) & $2{,}713$  & $167$ & $0$ & $11.9996862539$ \\
+\code{75641658977}  (\code{hard_14}) & $1{,}846$  & $0$   & $0$ & $11.9996904453$ \\
+\code{86506100695}  (\code{hard_9})  & $1{,}081$  & $0$   & $0$ & $11.9996352115$ \\
+Remaining $19{,}710$ hypermaps       & $25{,}177$ & $62$  & $0$ & $11.9996561264$ \\
+\midrule
+\textbf{Total ($19{,}715 / 19{,}715$)} & \textbf{$42{,}965$} & \textbf{$229$} & \textbf{$0$} & $\mathbf{11.9996904453} \le 11.9996905$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the author's Mac Studio, the pure-integer replay
+(\code{python3 -I -S -B replay_tier1_zero_glpk.py 3}) took $18.7$\,s on
+three workers in isolation. It checks every hypermap, branch split,
+propagation step and terminal leaf without GLPK.
+
+\subsection{Proof of Theorem~\ref{thm:main}}
+
+Combining Section~\ref{sec:local} ($N \le 11$, Lemma~\ref{lem:B} for $N = 12$,
+and Sections~\ref{sec:N13} and~\ref{sec:farkas} for $N \ge 13$) establishes
+that every $(I + \overline{B}(0,1))$-admissible neighborhood satisfies
+$\sum L(|v_i|/2) \le 11.9996905 = 12 - \eta_1$. Applying
+Lemma~\ref{lem:saturation} yields
+$\phi_{\mathrm{cong}}(I) \le \vol(I)/(4\sqrt{2} + 8m_2\eta_1)$.
+
+The integer comparisons in \code{Tier1Arithmetic.lean} and the rational
+enclosures in \code{verify_constants_exact.py} give
+\begin{align*}
+\vol(I) &<5.05405614359890400 &&\text{(\code{vol_I_upper_sq})},\\
+4\sqrt{2} &>5.65685424949238019 &&\text{(\code{four_sqrt2_lower_sq})},\\
+8m_2 &>0.20331605815607142 &&\text{(rational enclosure)}.
+\end{align*}
+Substitution yields
+\[
+  \frac{\vol(I)}{4\sqrt{2} + 8 m_2 \cdot 0.0003095}
+  < 0.893429405
+  < 0.8934393429
+  < \frac{\vol(I)}{4\sqrt{2}}
+\]
+(Lean~4 integer-scaled checks \code{tier1_density_strictly_below_0893429405},
+\code{tj2009_strictly_above_08934393429}, and
+\code{tier1_strictly_beats_tj2009}). \qed
+
+\section{Trust Boundary and Verification Audit}\label{sec:audit}
+
+To keep the formal, computational, and pen-and-paper layers completely
+transparent for referees, Table~\ref{tab:audit} partitions every component of
+Theorem~\ref{thm:main} by its exact verification layer.
+
+\begin{table}[t]
+\centering
+\caption{Complete verification audit and trust boundary for Theorem~\ref{thm:main}.}
+\label{tab:audit}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{0.27\textwidth} >{\raggedright\arraybackslash}p{0.25\textwidth} >{\raggedright\arraybackslash}p{0.42\textwidth} @{}}
+\toprule
+Component & Verification layer & Artifact / Exact scope \\
+\midrule
+Global Voronoi negligibility, local annulus bound $\le 12$, nonlinear inequalities, $121$ \code{body.mod} rows, split lemmas, \code{WMLNYMD}, $19{,}715$ tame archive &
+Unchanged Flyspeck HOL~Light + Isabelle/HOL formal inputs~\cite{hales2017flyspeck,bauer2009} &
+\code{UPFZBZM}, \code{OXLZLEZ}, \code{TSKAJXY}, \code{pack_ineq_def_a}, \code{kcblrqc_ineq_def}, \code{lp_main_estimate}, \code{lp_cond_trans1}, \code{lp_tau_split*}, \code{WMLNYMD}, \code{head.mod}, \code{body.mod}, \code{string_archive.txt} (commit \code{3294871}). \\
+\addlinespace
+Fixed-$N$ reduction ($N \ge 13$, $T = 11.9996905$) to \code{tame_planar_hypermap}, \code{tauVEF_hi} $< 1.541$ across cuts, radial-excess budget, geometric branch-path survival &
+Source-audited pen-and-paper adaptation of Flyspeck HOL~Light &
+Sections~\ref{sec:N13} and~\ref{sec:lpbridge}; Table~\ref{tab:flyspeck_audit}. Audited line-by-line against commit \code{3294871}, not re-executed inside the HOL~Light kernel. \\
+\addlinespace
+Combinatorial $\alpha(G) = 8 < 12$; integer-scaled saturation ($K \le 42$), $N \le 11$, $N = 12$, free-slack, fixed-$N$ bridge, LP propagation, squaring ($\vol(I)$, $4\sqrt{2}$), and density arithmetic kernels &
+Lean~4.34.1 pure-\code{Init} kernel (\code{leanchecker --fresh} pass) &
+\code{lean_bundle/Tao102dTier1/} (\code{DodecahedronAlpha}, \code{SaturationLemma}, \code{Tier1Arithmetic}). Zero Mathlib, zero \code{sorry}, zero \code{native_decide}, \code{-DwarningAsError=true}. Real-number lifts and Euclidean geometry are outside Lean. \\
+\addlinespace
+$>60$-digit enclosures ($\pi, \sol, \tau_0, m_1, 8m_2, \eta_{\mathrm{free}}$, all $10$ replayer $M = 10^{12}$ intervals vs.\ \code{head.mod}), fixed-$N$ bridge margins, Euclidean icosahedron isomorphism to Lean graph &
+Standalone stdlib-only exact-rational Python verifier (zero floats, zero \code{assert}) &
+\code{verify_constants_exact.py} (Machin series, alternating Taylor series, \code{math.isqrt} on $10^{-80}$ grid, exact $\Z[(1+\sqrt{5})/2]$ face coordinates). \\
+\addlinespace
+Analytic Lemma~B separation bound~\eqref{eq:sep}, radial exclusion~\eqref{eq:Dlow}, symbolic Napier identity &
+$50$-digit outward-rounded \code{mpmath.iv} + SymPy (zero \code{assert}) &
+\code{verify_lemma_b_analytic.py} ($8{,}485$ subdivision tree nodes + $400$ angle bins; verifies $\sum \varepsilon_i > 0.019655145$, $\eta_{12} > 0.037798355$). \\
+\addlinespace
+All $19{,}715$ hypermaps / $43{,}194$ terminal LP leaves ($\max U/(S_0 M^2) \le 11.9996904453 \le 11.9996905$) &
+Standalone zero-GLPK pure-\code{int} Python stdlib replayer (zero floats, zero \code{assert}) &
+\code{replay_tier1_zero_glpk.py} + \code{tier1_farkas_certs/shard_*.bin.xz} (pins SHA-256 of \code{head.mod}, \code{body.mod}, \code{string_archive.txt}; refuses \code{-O}). \\
+\addlinespace
+Rotation-invariant $I + \overline{B}(0,1)$ exclusion, $O(R^2)$ shell count, real-number lift of Lean integer kernels, cross-system glue &
+Pen-and-paper proof (this manuscript) &
+Sections~\ref{sec:global}--\ref{sec:farkas}; not unified into a single monolithic HOL~Light/Lean proof term. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Unformalized Numerical Follow-Up: Tier 2}\label{sec:tier2}
+
+\begin{remark}[Tier~2 is \emph{not} part of Theorem~\ref{thm:main}]
+Our source audit (Table~\ref{tab:flyspeck_audit}) indicates a second regime
+using the existing nonlinear inequalities. At $\eta=0.00790$ the weight
+bound is $\tau_0+2\sol\eta<1.549369<1.5495$, compatible with raising the
+enumeration target from $15410$ to $15495$. The chosen $\eta$ also meets
+the separate arithmetic restrictions of \code{XULJEPR} ($\eta < 0.007905$ using
+$\pi < 3.1416$, or $0.007963$ using exact $4\pi$), \code{KCBLRQC}
+($\eta < 0.008765$ using $6.28319$, or $0.008768$ using exact $2\pi$), and
+\code{CRTTXAT} ($\eta < 0.08767$). Exploratory runs of Flyspeck's Java
+tame-graph generator \code{Generator.java} at $\mathrm{squanderTarget} = 15495$
+yield $23{,}393$ tame hypermaps ($3{,}678$ new plus the $19{,}715$ archive).
+At $\eta = 0.00790$ (strictly below the $3.1416$ \code{XULJEPR} ceiling), the
+resulting density quotient is
+$\vol(I)/(4\sqrt{2} + 8m_2 \cdot 0.00790) = 0.89318573338\ldots < 0.893185734$
+(a roughly $25\times$ larger improvement over~\eqref{eq:tj2009}). However,
+Tier~2 is \textbf{explicitly an unformalized, un-Isabelle-checked numerical
+follow-up} with no certificates shipped in this package: rigorous certification
+of Tier~2 would require both formal Isabelle/HOL \code{Flyspeck-Tame}
+verification of the $23{,}393$-graph enumeration and exact pure-integer Farkas
+certification of all $23{,}393$ hypermaps. Neither step is claimed here;
+Theorem~\ref{thm:main} rests exclusively on the Tier-1 bound
+$\phi_{\mathrm{cong}}(I) < 0.893429405$ at $\eta_1 = 0.0003095$.
+\end{remark}
+
+\paragraph{Availability and licensing.}
+{\raggedright The accompanying \code{v1.0.0} Tier-1 verification archive
+contains this manuscript (\code{paper/main.tex}, \code{paper/references.bib}, and
+\code{paper/main.pdf}), verbatim MIT-licensed Flyspeck inputs pinned at commit \code{3294871} (\code{flyspeck_inputs/}; see~\cite{flyspeckrepo}), the
+pure-\code{Init} Lean~4.34.1 kernels (\code{lean_bundle/}), the standalone
+exact-rational constants/margins/geometry verifier
+(\code{verify_constants_exact.py}), the $50$-digit Analytic Lemma~B checker
+(\code{verify_lemma_b_analytic.py}), the standalone zero-GLPK pure-integer
+Farkas replayer (\code{replay_tier1_zero_glpk.py}), all $10$ compressed Farkas
+certificate shards (\code{tier1_farkas_certs/}), explicit license files
+(\code{LICENSE} and \code{flyspeck_inputs/LICENSE}), and a full cryptographic
+manifest (\code{SHA256SUMS.txt}). Code, certificates, and Lean formalizations
+are licensed under MIT (preserving Thomas~C.\ Hales' MIT license on verbatim
+Flyspeck inputs); manuscript text and tables are licensed under CC~BY~4.0.\\
+Zenodo archive (\code{v1.0.0}): \url{https://doi.org/10.5281/zenodo.25340470}\\
+GitHub release (\code{v1.0.0}): \url{https://github.com/joangorting/ainders-icosahedron-packing-102d}\par}
+
+\paragraph{AI assistance.}
+AI systems substantially assisted with the Flyspeck HOL~Light source audit, the
+fixed-cardinality reduction, the analytic Lemma~B and filler-ball saturation
+proofs, the Lean~4.34.1 kernels, the exact-rational constants checker, the
+pure-integer Farkas certification and zero-GLPK replay software, literature
+checking, and manuscript drafting. Anders Houlberg directed the project and
+takes responsibility for the mathematical claims, citations, and final text.
+
+\bibliographystyle{abbrv}
+\bibliography{references}
+
+\end{document}

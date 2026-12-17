@@ -1,0 +1,7 @@
+name = "Tao102dTier1"
+version = "0.1.0"
+defaultTargets = ["Tao102dTier1"]
+
+[[lean_lib]]
+name = "Tao102dTier1"
+leanOptions = { warningAsError = true }

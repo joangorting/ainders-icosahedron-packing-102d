@@ -1,0 +1,3 @@
+import Tao102dTier1.DodecahedronAlpha
+import Tao102dTier1.SaturationLemma
+import Tao102dTier1.Tier1Arithmetic
