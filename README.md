@@ -68,3 +68,7 @@ See Table 3 in `paper/main.tex` for the explicit component-by-component trust bo
 - **Verified in pure-`Init` Lean 4.34.1:** The discrete combinatorial and integer-scaled arithmetic kernels and fixed-$N$ numerical bridges in `lean_bundle/` (`lake --wfail build`, `leanchecker -v --fresh`, zero `sorry`, zero `native_decide`).
 - **50-digit interval arithmetic:** Analytic Lemma B (`N = 12`) in `verify_lemma_b_analytic.py`.
 - **Strictly outside Theorem 1:** The unformalized Tier 2 numerical follow-up (§6, `squanderTarget = 15495`) and the alternative `InnerShell` argument are explicitly excluded from Theorem 1.
+
+## AI-Assisted Research & Verification Disclosure
+
+This work was conducted by **Anders Houlberg** (Research Lead, Ainders Math Lab, Copenhagen, Denmark) using Ainders Math Lab's AI-assisted mathematical research and formal-verification workflow, covering literature analysis, search-heuristic engineering, formalization, code synthesis, and independent multi-model adversarial review. Every mathematical claim and certificate in this repository is independently machine-checked by formal proof kernels and/or deterministic external verifiers, and the human author takes full responsibility for the release.
